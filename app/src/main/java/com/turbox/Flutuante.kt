@@ -4,6 +4,7 @@ import android.app.*
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.ColorStateList
+import android.hardware.display.DisplayManager
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -133,7 +134,10 @@ class Flutuante : Service() {
                 }
                 chave("Colocar HUD", false) { alternarHud() }
                 chave("Esfriar celular") { on ->
-                    if (on) esfriarCel() else rodar("Desativado",
+                    if (on) {
+                        if (ligados.remove("Menos atraso na tela")) rodar("Atraso desligado", "settings delete system min_refresh_rate")
+                        esfriarCel()
+                    } else rodar("Desativado",
                         "settings delete system peak_refresh_rate",
                         "settings put system screen_brightness_mode 1")
                 }
@@ -186,6 +190,18 @@ class Flutuante : Service() {
     private var mouse = 3
 
     private fun sensi() {
+        chave("Menos atraso na tela") { on ->
+            if (on) {
+                ligados.remove("Esfriar celular")
+                val hz = getSystemService(DisplayManager::class.java).getDisplay(0)
+                    .supportedModes.maxOf { it.refreshRate }
+                rodar("Tela em ${hz.toInt()} Hz",
+                    "settings put system min_refresh_rate $hz",
+                    "settings put system peak_refresh_rate $hz")
+            } else rodar("Taxa de tela padrão",
+                "settings delete system min_refresh_rate",
+                "settings delete system peak_refresh_rate")
+        }
         chave("Ativar sensi (só mouse)") { on ->
             rodar("Sensi do mouse", "settings put system pointer_speed ${if (on) mouse else 0}")
         }
@@ -243,6 +259,7 @@ class Flutuante : Service() {
             if ("Mais FPS" in ligados) shell("settings put global window_animation_scale 1; settings put global transition_animation_scale 1; settings put global animator_duration_scale 1")
             if ("Mais FPS" in ligados || "Esfriar CPU" in ligados) shell("cmd game mode standard $pkg")
             if ("Esfriar celular" in ligados) shell("settings delete system peak_refresh_rate; settings put system screen_brightness_mode 1")
+            if ("Menos atraso na tela" in ligados) shell("settings delete system min_refresh_rate; settings delete system peak_refresh_rate")
             if ("Ativar sensi (só mouse)" in ligados) shell("settings put system pointer_speed 0")
         }
         hud?.let { wm.removeView(it) }; hud = null
